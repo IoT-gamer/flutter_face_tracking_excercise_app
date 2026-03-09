@@ -34,18 +34,16 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  bloc: 9.0.0
-  flutter_bloc: 9.1.0
-  equatable: 2.0.7
-  # camera: 0.10.5+9
-  camera: 0.10.6
-  google_mlkit_face_detection: 0.13.1
-  wakelock_plus: 1.2.10
+  flutter_bloc: ^9.1.1
+  equatable: ^2.0.8
+  camera: ^0.12.0
+  google_mlkit_face_detection: ^0.13.2
+  wakelock_plus: ^1.4.0
   integral_isolates: 0.5.1
   path_provider: 2.1.5
   intl: 0.20.2
   circular_buffer: 0.12.0
-  tflite_flutter: 0.11.0
+  tflite_flutter: ^0.12.1
   fftea: 1.5.0+1
   
 dev_dependencies:
