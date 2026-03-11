@@ -75,7 +75,7 @@ class _HomePageState extends State<HomePage> {
             TextButton(
               onPressed: () {
                 if (_customActivityController.text.isNotEmpty) {
-                  cubit.saveFaceData(_customActivityController.text);
+                  cubit.toggleRecording(_customActivityController.text);
                   _customActivityController.clear();
                   Navigator.pop(context);
                 }
@@ -313,16 +313,32 @@ class _HomePageState extends State<HomePage> {
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: ElevatedButton(
-                              onPressed:
-                                  () =>
-                                      faceDetectionCubit.saveFaceDataWalking(),
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                              ),
-                              child: const Text('Save Walking'),
+                            child: Builder(
+                              builder: (context) {
+                                bool isWalking =
+                                    state.isRecording &&
+                                    state.recordingActivity ==
+                                        AppConstants.activityWalking;
+                                return ElevatedButton(
+                                  onPressed:
+                                      () => faceDetectionCubit.toggleRecording(
+                                        AppConstants.activityWalking,
+                                      ),
+                                  style: ElevatedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
+                                    backgroundColor:
+                                        isWalking ? Colors.red.shade700 : null,
+                                  ),
+                                  child: Text(
+                                    isWalking ? 'Stop Walking' : 'Save Walking',
+                                    style: TextStyle(
+                                      color: isWalking ? Colors.white : null,
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                         ],
@@ -337,36 +353,75 @@ class _HomePageState extends State<HomePage> {
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
                           Expanded(
-                            child: ElevatedButton(
-                              onPressed:
-                                  () =>
-                                      faceDetectionCubit.saveFaceDataStanding(),
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                              ),
-                              child: const Text('Save Standing'),
+                            child: Builder(
+                              builder: (context) {
+                                bool isStanding =
+                                    state.isRecording &&
+                                    state.recordingActivity ==
+                                        AppConstants.activityStanding;
+                                return ElevatedButton(
+                                  onPressed:
+                                      () => faceDetectionCubit.toggleRecording(
+                                        AppConstants.activityStanding,
+                                      ),
+                                  style: ElevatedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
+                                    backgroundColor:
+                                        isStanding ? Colors.red.shade700 : null,
+                                  ),
+                                  child: Text(
+                                    isStanding
+                                        ? 'Stop Standing'
+                                        : 'Save Standing',
+                                    style: TextStyle(
+                                      color: isStanding ? Colors.white : null,
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: ElevatedButton(
-                              onPressed:
-                                  () => _showCustomActivityDialog(
-                                    context,
-                                    faceDetectionCubit,
+                            child: Builder(
+                              builder: (context) {
+                                bool isCustom =
+                                    state.isRecording &&
+                                    state.recordingActivity !=
+                                        AppConstants.activityWalking &&
+                                    state.recordingActivity !=
+                                        AppConstants.activityStanding;
+
+                                return ElevatedButton(
+                                  onPressed: () {
+                                    if (state.isRecording && isCustom) {
+                                      faceDetectionCubit.stopRecording();
+                                    } else {
+                                      _showCustomActivityDialog(
+                                        context,
+                                        faceDetectionCubit,
+                                      );
+                                    }
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
+                                    backgroundColor:
+                                        isCustom
+                                            ? Colors.red.shade700
+                                            : Colors.green.shade700,
                                   ),
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                                backgroundColor: Colors.green.shade700,
-                              ),
-                              child: const Text(
-                                'Custom Activity',
-                                style: TextStyle(color: Colors.white),
-                              ),
+                                  child: Text(
+                                    isCustom
+                                        ? 'Stop ${state.recordingActivity}'
+                                        : 'Custom Activity',
+                                    style: const TextStyle(color: Colors.white),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                         ],

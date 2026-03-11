@@ -29,6 +29,9 @@ class FaceDetectionState extends Equatable {
   final List<double> frequencies;
   final List<double> amplitudes;
   final bool showFrequencyChart;
+  // Data recording-related fields
+  final bool isRecording;
+  final String recordingActivity;
 
   const FaceDetectionState({
     this.cameraController,
@@ -55,6 +58,8 @@ class FaceDetectionState extends Equatable {
     required this.frequencies,
     required this.amplitudes,
     required this.showFrequencyChart,
+    required this.isRecording,
+    required this.recordingActivity,
   });
 
   factory FaceDetectionState.initial() {
@@ -83,6 +88,8 @@ class FaceDetectionState extends Equatable {
       frequencies: const [],
       amplitudes: const [],
       showFrequencyChart: false,
+      isRecording: false,
+      recordingActivity: "",
     );
   }
 
@@ -112,6 +119,8 @@ class FaceDetectionState extends Equatable {
     frequencies,
     amplitudes,
     showFrequencyChart,
+    isRecording,
+    recordingActivity,
   ];
 
   @override
@@ -142,6 +151,8 @@ class FaceDetectionState extends Equatable {
     List<double>? frequencies,
     List<double>? amplitudes,
     bool? showFrequencyChart,
+    bool? isRecording,
+    String? recordingActivity,
   }) {
     return FaceDetectionState(
       cameraController: cameraController ?? this.cameraController,
@@ -170,6 +181,8 @@ class FaceDetectionState extends Equatable {
       frequencies: frequencies ?? this.frequencies,
       amplitudes: amplitudes ?? this.amplitudes,
       showFrequencyChart: showFrequencyChart ?? this.showFrequencyChart,
+      isRecording: isRecording ?? this.isRecording,
+      recordingActivity: recordingActivity ?? this.recordingActivity,
     );
   }
 }

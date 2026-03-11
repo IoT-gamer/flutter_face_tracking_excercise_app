@@ -39,6 +39,9 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
   Timer? _fftTimer;
   static const String _faceDataFilename = AppConstants.faceDataFilename;
 
+  Timer? _recordingTimer;
+  Timer? _timeoutTimer;
+
   // Get path for saving face detection result
   Future<String?> get _localPath async {
     final directory = await getExternalStorageDirectory();
@@ -352,6 +355,78 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
     }
   }
 
+  // Toggle recording state for an activity
+  void toggleRecording(String activityType) {
+    if (state.isRecording) {
+      // Capture the current activity BEFORE stopping clears it
+      final currentlyRecording = state.recordingActivity;
+
+      stopRecording();
+
+      // If tapping a different activity, start the new one
+      if (currentlyRecording != activityType) {
+        _startRecording(activityType);
+      }
+    } else {
+      _startRecording(activityType);
+    }
+  }
+
+  // Start the timers and update state
+  void _startRecording(String activityType) {
+    emit(
+      state.copyWith(
+        isRecording: true,
+        recordingActivity: activityType,
+        statusMessage: 'Recording $activityType started...',
+      ),
+    );
+
+    // Save immediately on start
+    saveFaceData(activityType);
+
+    // Save every 5 seconds
+    _recordingTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      saveFaceData(activityType);
+    });
+
+    // Stop automatically after 120 seconds
+    _timeoutTimer = Timer(const Duration(seconds: 120), () {
+      stopRecording();
+      emit(
+        state.copyWith(
+          statusMessage: 'Recording automatically stopped (120s limit)',
+        ),
+      );
+    });
+  }
+
+  // Stop all timers and reset state
+  void stopRecording() {
+    _recordingTimer?.cancel();
+    _recordingTimer = null;
+    _timeoutTimer?.cancel();
+    _timeoutTimer = null;
+
+    emit(
+      state.copyWith(
+        isRecording: false,
+        recordingActivity: '',
+        statusMessage: 'Recording stopped',
+      ),
+    );
+
+    // Clear the status message after a delay
+    Future.delayed(
+      const Duration(seconds: AppConstants.statusMessageDuration),
+      () {
+        if (!state.isRecording) {
+          emit(state.copyWith(statusMessage: ''));
+        }
+      },
+    );
+  }
+
   // Save face detection result to file with activity type
   Future<void> saveFaceData(String activityType) async {
     try {
@@ -448,15 +523,6 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
         },
       );
     }
-  }
-
-  // Convenience methods for specific activity types
-  Future<void> saveFaceDataWalking() async {
-    await saveFaceData(AppConstants.activityWalking);
-  }
-
-  Future<void> saveFaceDataStanding() async {
-    await saveFaceData(AppConstants.activityStanding);
   }
 
   Future<void> deleteAllFaceData() async {
@@ -560,6 +626,7 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
       stopPeriodicPredictions();
       stopPeriodicFFT();
       stopCameraImageStream();
+      stopRecording();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
     }
@@ -592,5 +659,6 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
     disposeStatefulIsolate();
     _modelService.dispose();
     _fftService.dispose();
+    stopRecording();
   }
 }

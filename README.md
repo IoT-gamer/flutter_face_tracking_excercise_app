@@ -73,12 +73,14 @@ flutter run
 1. Launch the app and grant camera permissions
 2. Position your device on a stable surface with the front camera facing you
 3. Tap "Start Detection" to begin face tracking
-4. Perform the desired activity (walking, standing, etc.)
-5. Tap the appropriate button to save the data with the correct activity label
-6. Collect multiple samples for better ML training results
-7. Use the "Delete Data" button to clear all saved data if needed
-8. Toggle "Outlier Viz" to view outlier detection visualization
-9. Toggle "Frequency Analysis" to view motion frequency analysis
+4. Perform the desired activity (walking, standing, or a custom activity). 
+5. Tap the appropriate activity button (e.g., "Save Walking") to begin continuous recording. The button will change color to indicate it is actively recording.
+6. While recording is toggled on, the app automatically saves your face tracking data in 5-second intervals.
+7. Tap the active button again to stop recording. (Note: To prevent infinite background recording, the app will automatically time out and stop recording after 120 seconds).
+8. Collect multiple samples for better ML training results
+9. Use the "Delete Data" button to clear all saved data if needed
+10. Toggle "Outlier Viz" to view outlier detection visualization
+11. Toggle "Frequency Analysis" to view motion frequency analysis
 
 ### Model Prediction Mode
 
