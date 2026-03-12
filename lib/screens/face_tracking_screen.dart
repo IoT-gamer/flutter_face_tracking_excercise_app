@@ -438,6 +438,23 @@ class _HomePageState extends State<HomePage> {
                           Expanded(
                             child: ElevatedButton(
                               onPressed:
+                                  () => faceDetectionCubit.exportFaceData(),
+                              style: ElevatedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                backgroundColor: Colors.blue.shade700,
+                              ),
+                              child: const Text(
+                                'Export Data',
+                                style: TextStyle(color: Colors.white),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ElevatedButton(
+                              onPressed:
                                   () => faceDetectionCubit.deleteAllFaceData(),
                               style: ElevatedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(

@@ -25,7 +25,7 @@ The primary use case is positioning a phone or tablet on a stationary part of an
 - Interactive outlier visualization
 - Real-time frequency spectrum visualization
 - Status messages for operation feedback
-- Data management (save/delete functionality)
+- Data management (save/export/delete functionality)
 
 ## Requirements
 
@@ -36,17 +36,18 @@ The primary use case is positioning a phone or tablet on a stationary part of an
 
 ## Dependencies
 
-- camera: For accessing device camera
-- google_mlkit_face_detection: For face detection
-- bloc/flutter_bloc: For state management
-- equatable: For value equality
-- path_provider: For file access
-- circular_buffer: For storing sequences of coordinates
-- integral_isolates: For background processing
-- wakelock_plus: To keep screen on during tracking
-- tflite_flutter: For running trained ML models
-- flutter_archive: For handling model files
-- fftea: For frequency analysis of face movements
+- `camera`: For accessing device camera
+- `google_mlkit_face_detection`: For face detection
+- `bloc/flutter_bloc`: For state management
+- `equatable`: For value equality
+- `path_provider`: For file access
+- `circular_buffer`: For storing sequences of coordinates
+- `integral_isolates`: For background processing
+- `wakelock_plus`: To keep screen on during tracking
+- `tflite_flutter`: For running trained ML models
+- `flutter_archive`: For handling model files
+- `fftea`: For frequency analysis of face movements
+- `file_picker`: For exporting tracking data to user-selected directories
 
 ## Installation
 
@@ -78,9 +79,10 @@ flutter run
 6. While recording is toggled on, the app automatically saves your face tracking data in 5-second intervals.
 7. Tap the active button again to stop recording. (Note: To prevent infinite background recording, the app will automatically time out and stop recording after 120 seconds).
 8. Collect multiple samples for better ML training results
-9. Use the "Delete Data" button to clear all saved data if needed
-10. Toggle "Outlier Viz" to view outlier detection visualization
-11. Toggle "Frequency Analysis" to view motion frequency analysis
+9. Use the "Export Data" button to save the `face_tracking_data.json` file to a custom folder on your device.
+10. Use the "Delete Data" button to clear all saved data if needed
+11. Toggle "Outlier Viz" to view outlier detection visualization
+12. Toggle "Frequency Analysis" to view motion frequency analysis
 
 ### Model Prediction Mode
 

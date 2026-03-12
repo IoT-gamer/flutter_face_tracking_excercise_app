@@ -6,6 +6,7 @@ import 'package:bloc/bloc.dart';
 import 'package:camera/camera.dart';
 import 'package:circular_buffer/circular_buffer.dart';
 import 'package:equatable/equatable.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../constants/constants.dart';
@@ -568,6 +569,75 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
     emit(
       state.copyWith(showOutlierVisualization: !state.showOutlierVisualization),
     );
+  }
+
+  // Export face tracking data to a user-selected location
+  Future<void> exportFaceData() async {
+    try {
+      emit(state.copyWith(statusMessage: 'Selecting export location...'));
+
+      final fileToExport = await _localDataFile;
+
+      if (!await fileToExport.exists()) {
+        emit(state.copyWith(statusMessage: 'No data available to export.'));
+
+        // Clear status message after a delay
+        Future.delayed(
+          const Duration(seconds: AppConstants.statusMessageDuration),
+          () {
+            if (!isClosed) emit(state.copyWith(statusMessage: ''));
+          },
+        );
+        return;
+      }
+
+      // Read the existing JSON data as bytes
+      final bytes = await fileToExport.readAsBytes();
+
+      // Open the save file dialog and pass the bytes directly
+      String? outputFile = await FilePicker.platform.saveFile(
+        dialogTitle: 'Export Face Tracking Data',
+        fileName:
+            AppConstants
+                .faceDataFilename, // Defaults to 'face_tracking_data.json'
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        bytes: bytes,
+      );
+
+      if (outputFile == null) {
+        // User canceled the picker
+        emit(state.copyWith(statusMessage: 'Export canceled.'));
+      } else {
+        // Because we provided the `bytes` parameter, the file_picker package
+        // automatically writes the data to the chosen path!
+        emit(state.copyWith(statusMessage: 'Data exported successfully!'));
+      }
+
+      // Clear status message after a delay
+      Future.delayed(
+        const Duration(seconds: AppConstants.statusMessageDuration),
+        () {
+          if (!isClosed) emit(state.copyWith(statusMessage: ''));
+        },
+      );
+    } catch (e) {
+      emit(
+        state.copyWith(
+          error: e.toString(),
+          statusMessage: 'Error exporting data',
+        ),
+      );
+      print('Error exporting face data: $e');
+
+      // Clear error status message after a delay
+      Future.delayed(
+        const Duration(seconds: AppConstants.statusMessageDuration),
+        () {
+          if (!isClosed) emit(state.copyWith(statusMessage: ''));
+        },
+      );
+    }
   }
 
   Future<void> subscribeToFaceDetection() async {

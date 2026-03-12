@@ -45,6 +45,7 @@ dependencies:
   circular_buffer: 0.12.0
   tflite_flutter: ^0.12.1
   fftea: 1.5.0+1
+  file_picker: ^10.3.10
   
 dev_dependencies:
   flutter_test:
