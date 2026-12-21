@@ -595,12 +595,11 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
       final bytes = await fileToExport.readAsBytes();
 
       // Open the save file dialog and pass the bytes directly
-      String? outputFile = await FilePicker.platform.saveFile(
+      Uri? outputFile = await FilePicker.saveFile(
         dialogTitle: 'Export Face Tracking Data',
         fileName:
             AppConstants
                 .faceDataFilename, // Defaults to 'face_tracking_data.json'
-        type: FileType.custom,
         allowedExtensions: ['json'],
         bytes: bytes,
       );

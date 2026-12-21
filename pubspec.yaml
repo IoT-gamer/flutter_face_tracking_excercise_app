@@ -19,7 +19,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.7.2
+  sdk: ^3.14.3
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -34,19 +34,21 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  flutter_bloc: ^9.1.1
-  equatable: ^2.0.8
-  camera: ^0.12.0
-  google_mlkit_face_detection: ^0.13.2
-  wakelock_plus: ^1.4.0
+  flutter_bloc: ^9.1.4
+  equatable: ^3.0.0
+  camera: ^0.12.2
+  google_mlkit_face_detection: ^1.0.3
+  wakelock_plus: ^1.8.2
   integral_isolates: 0.5.1
-  path_provider: 2.1.5
-  intl: 0.20.2
-  circular_buffer: 0.12.0
-  tflite_flutter: ^0.12.1
+  path_provider: ^2.1.7
+  intl: ^0.20.3
+  circular_buffer: ^0.13.0
+  flutter_litert: ^4.5.0
   fftea: 1.5.0+1
-  file_picker: ^10.3.10
+  file_picker: ^13.6.3
   
+  material_ui: any
+  bloc: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

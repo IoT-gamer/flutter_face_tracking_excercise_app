@@ -29,9 +29,7 @@ The primary use case is positioning a phone or tablet on a stationary part of an
 
 ## Requirements
 
-- Flutter 3.29.2 or higher
-- Dart 3.7.2 or higher
-- Android SDK 21+ or iOS 12+
+- Flutter SDK installed (Dart SDK >= 3.14.3)
 - Camera permissions
 
 ## Dependencies
