@@ -1,31 +1,24 @@
 # Flutter Face Tracking Exercise App
 
-A Flutter application for collecting face movement data to train machine learning models for exercise activity detection. This app tracks a user's face position during different activities, saves the data for training ML models, and can display real-time predictions using a trained model.
+A Flutter application for real-time exercise activity detection and face movement data collection using a stationary front-facing camera. The app supports **10-second on-device calibration** for any custom exercise machine (treadmill, elliptical, rower, stair climber, etc.) using a pure-Dart signal-processing and 2D trajectory prototype matcher—no offline model retraining required—while retaining full support for offline-trained TensorFlow Lite (`flutter_litert`) models and labeled JSON data export.
 
 ## Overview
 
-This app uses the device's front camera and Google's ML Kit to track facial movements. It records the coordinates of the face during different activities (walking, standing, or custom activities) and saves this data for later use in training machine learning models.
+This app uses the device's front camera and Google's ML Kit to track facial movements while exercising on a stationary machine.
 
-The primary use case is positioning a phone or tablet on a stationary part of an exercise machine (like a treadmill or elliptical trainer) to track the user's face movements while exercising. This data can then be used to train ML models to detect exercise activities based solely on facial movement patterns. Once trained, the model can be integrated back into the app for real-time activity detection.
+- **On-Device Few-Shot Calibration (Primary Mode):** Calibrate any exercise machine in a single 10-second capture. The app extracts your characteristic 2D head-bobbing ("butterfly") trajectory and rhythmic cadence, builds a scale- and tilt-invariant prototype stored locally on-device, and detects live exercise vs. standing immediately.
+- **Offline ML & Data Collection Mode:** Record labeled face-tracking sessions (`walking`, `standing`, or custom activities) to JSON for offline training, or fall back to an offline-trained `.tflite` classifier when no on-device prototypes are saved.
 
 ## Features
 
-- Real-time face detection and tracking
-- Advanced outlier detection and filtering using Median Absolute Deviation (MAD)
-- Frequency analysis using Fast Fourier Transform (FFT) to detect motion patterns
-- Walking frequency measurement in Hz and steps per minute
-- Recording of face position coordinates
-- Storage of activity data with proper labeling
-- Real-time activity prediction using a trained model
-- Support for multiple activity types:
-  - Walking
-  - Standing
-  - Custom activities (user-defined)
-- Visual feedback with face tracking dot
-- Interactive outlier visualization
-- Real-time frequency spectrum visualization
-- Status messages for operation feedback
-- Data management (save/export/delete functionality)
+- **10-Second On-Device Machine Calibration:** Calibrate custom exercise machines (`Elliptical`, `Treadmill`, `Rower`, `Stair Climber`, or custom names) directly on the phone with zero offline training
+- **Live vs. Calibrated Trajectory Overlay:** Real-time `CustomPaint` visualization rendering the calibrated 16×16 density heatmap beneath your live time-faded head trajectory, with live match score vs. threshold readout
+- **Pure-Dart Prototype Matcher:** Background isolate pipeline combining face-size normalization, uniform 25 Hz resampling, zero-phase 2nd-order Butterworth bandpass filtering (0.35–5.0 Hz), autocorrelation + energy gating, and rotation/flip-augmented 16×16 butterfly grid matching
+- **Hysteresis State Smoothing:** Prevents flickering during brief pauses or start/stop transitions
+- **Persistent Machine Profiles:** Save, manage, and delete multiple calibrated machine prototypes locally (`exercise_prototypes.json`)
+- **Real-time Face Detection & Tracking:** ML Kit front-camera tracking with automatic face-loss (`-9999`) guard so momentary tracking dropouts do not corrupt the coordinate buffer
+- **Outlier Detection & Frequency Analysis:** Median Absolute Deviation (MAD) outlier filtering with interactive visualization and FFT cadence analysis (Hz and steps/min)
+- **Offline TFLite Fallback & Data Export:** Supports `.tflite` models via `flutter_litert` and exports labeled 2D coordinate sessions to `face_tracking_data.json`
 
 ## Requirements
 
@@ -35,37 +28,45 @@ The primary use case is positioning a phone or tablet on a stationary part of an
 ## Dependencies
 
 - `camera`: For accessing device camera
-- `google_mlkit_face_detection`: For face detection
-- `bloc/flutter_bloc`: For state management
+- `google_mlkit_face_detection`: For face detection and bounding-box tracking
+- `bloc` / `flutter_bloc`: For state management
 - `equatable`: For value equality
-- `path_provider`: For file access
-- `circular_buffer`: For storing sequences of coordinates
-- `integral_isolates`: For background processing
+- `path_provider`: For local storage of prototypes and tracking data
+- `circular_buffer`: For storing rolling sequences of coordinates
+- `integral_isolates`: For off-main-thread face detection, FFT, and prototype matching
 - `wakelock_plus`: To keep screen on during tracking
-- `tflite_flutter`: For running trained ML models
-- `flutter_archive`: For handling model files
+- `flutter_litert`: For running offline-trained TFLite models (fallback)
 - `fftea`: For frequency analysis of face movements
 - `file_picker`: For exporting tracking data to user-selected directories
 
 ## Installation
 
-1. Clone the repository:
+**1. Clone the repository:**
 ```bash
-git clone https://github.com/IoT-gamer/flutter_face_tracking_excercise_app.git
+git clone [https://github.com/IoT-gamer/flutter_face_tracking_excercise_app.git](https://github.com/IoT-gamer/flutter_face_tracking_excercise_app.git)
 cd flutter_face_tracking_excercise_app
 ```
 
-2. Install dependencies:
+**2. Install dependencies:**
 ```bash
 flutter pub get
 ```
 
-3. Run the app:
+**3. Run the app:**
 ```bash
 flutter run
 ```
 
 ## Usage
+
+### 10-Second On-Device Calibration Mode (Recommended)
+
+1. Launch the app, grant camera permissions, and mount your phone on a stationary surface facing you.
+2. Tap **Start Detection** to begin face tracking.
+3. Tap **Calibrate Machine (10s)**, pick a preset (`Elliptical`, `Treadmill`, `Rower`, `Stair Climber`) or enter a custom name, and tap **Start 10s Capture**.
+4. Begin exercising immediately for 10 seconds. The **Trajectory** overlay opens automatically so you can watch your live head-motion trace form during the countdown (the first ~1.5 seconds are discarded automatically as warm-up).
+5. When the countdown finishes, the calibrated cyan 16×16 heatmap locks in behind your live trajectory, a machine chip appears above the bottom panel, and live predictions begin immediately.
+6. Toggle **Trajectory** in the top-right corner at any time to show or hide the live vs. calibrated comparison, or tap the `×` on a machine chip to delete its saved prototype.
 
 ### Data Collection Mode
 
@@ -82,195 +83,95 @@ flutter run
 11. Toggle "Outlier Viz" to view outlier detection visualization
 12. Toggle "Frequency Analysis" to view motion frequency analysis
 
-### Model Prediction Mode
+### Offline Model Prediction Mode (Fallback)
 
-If you have a trained model:
+If no on-device prototypes are calibrated and you want to use an offline-trained model:
 
-1. Place the TensorFlow Lite model file (`face_activity_classifier.tflite`) and class names file (`class_names.json`) in the `assets/models/` directory
-2. Launch the app and tap "Start Detection"
-3. The app will automatically load the model and display real-time predictions of your activity
-4. The prediction includes the activity type and a confidence score
-
-### Frequency Analysis
-
-The app includes real-time frequency analysis of face movements:
-
-1. Start face detection
-2. Toggle the "Frequency Analysis" button to show/hide the frequency chart
-3. When walking or performing rhythmic exercises, the chart will display:
-   - The dominant frequency in Hz
-   - The equivalent steps per minute
-   - A visual spectrum of detected frequencies
-   - A frequency meter showing the intensity relative to normal walking range
-
-This feature is particularly useful for:
-- Measuring walking or running cadence
-- Analyzing rhythmic exercise patterns
-- Providing real-time feedback for exercise intensity
-- Detecting changes in movement patterns
-
-## Data Format
-
-The app collects face tracking data and saves it in JSON format. Each tracking session includes:
-
-- Timestamp
-- Activity type (walking, standing, or custom)
-- Sequence length (number of coordinate points)
-- Camera FPS (frames per second)
-- Normalized coordinates (x,y) of the face center, with outliers filtered via MAD algorithm
-
-Example of saved data:
-
-```json
-[
-  {
-    "timestamp": "2025-03-30T12:34:56.789Z",
-    "activityType": "walking",
-    "sequenceLength": 100,
-    "cameraFps": 30,
-    "coordinates": [[0.45, 0.32], [0.46, 0.33], ...]
-  },
-  {
-    "timestamp": "2025-03-30T12:40:12.345Z",
-    "activityType": "standing",
-    "sequenceLength": 100,
-    "cameraFps": 30,
-    "coordinates": [[0.50, 0.50], [0.51, 0.51], ...]
-  }
-]
-```
+1. Place `face_activity_classifier.tflite` and `class_names.json` in `assets/models/` and ensure `assets/models/ `is listed in `pubspec.yaml`.
+2. Launch the app and tap **Start Detection**—predictions will automatically fall back to the TFLite model.
 
 ## Data Processing
 
-### Outlier Detection
+### 10-Second Calibration & Prototype Matching (`PrototypeMatcherService`)
 
-The app implements the Median Absolute Deviation (MAD) algorithm to detect and handle outliers in face tracking data:
+* **Scale & Rate Normalization:** Raw face centers are normalized by the rolling median face size (`sqrt(width * height`)) for distance invariance and linearly resampled to a uniform 25 Hz grid using per-frame timestamps.
+* **Zero-Phase Bandpass Filter:** A cascaded 2nd-order Butterworth high-pass (0.35 Hz) and low-pass (5.0 Hz) filter removes slow posture drift and high-frequency bounding-box jitter without phase distortion.
+* **Periodicity & Energy Gate:** Computes normalized autocorrelation across plausible cadence lags (0.4–3.0 Hz) weighted by a clamped RMS energy ratio relative to calibration, rejecting idle sway and aperiodic fidgeting without requiring negative calibration recordings. 
+* **Augmented 2D Butterfly Grid:** Projects the normalized `(x, y)` trajectory onto a Gaussian-blurred 16×16 density grid. During calibration, templates are augmented across ±10° rotations and horizontal flips to tolerate phone-mount tilt changes across sessions.
+* **Adaptive Threshold & Hysteresis:** Sets a 1-class threshold automatically from the calibration windows' self-scores and applies hysteresis (`ActivityHysteresis`) so brief pauses do not cause UI flicker.
 
-- **Algorithm**: Identifies coordinate points that deviate significantly from the median
-- **Handling**: Instead of removing outliers (which would disrupt the sequence length needed for the model), the system replaces them with interpolated values
-- **Visualization**: The app provides an interactive visualization showing original points (gray), detected outliers (red), and their adjusted values (green)
-- **Statistics**: Tracks and displays outlier percentages for both current frame and session-wide metrics
+### Outlier Detection & Frequency Analysis
 
-This outlier filtering improves model prediction accuracy and ensures higher quality training data by smoothing out erratic movements or tracking errors.
+* **Outlier Filtering (MAD):** Detects and linearly interpolates coordinate spikes for JSON export, FFT, and the optional Outlier Visualization overlay.
+* **Frequency Analysis (FFT):** Computes dominant horizontal cadence in Hz and steps/min in a background isolate via `fftea`.
 
-### Frequency Analysis
+## Data Format & Storage
 
-The app uses Fast Fourier Transform (FFT) to analyze the frequency patterns in face movements:
+* **Saved Prototypes:** Stored in the app documents directory as `exercise_prototypes.json`
+* **Exported Training Sessions:** Preserves the 2-column `[x, y]` normalized coordinate schema in `face_tracking_data.json`:.
 
-- **Implementation**: Uses the `fftea` package to compute FFT on filtered coordinate data
-- **Processing**: FFT is performed on the x-coordinates after outlier removal
-- **Performance**: Computations are offloaded to an isolate to maintain UI responsiveness
-- **Visualization**: Shows dominant frequency, frequency spectrum, and equivalent steps per minute
-- **Typical Values**: Normal walking is typically in the 1.5-2.5 Hz range (90-150 steps/min)
 
-The frequency analysis is particularly useful for:
-- Quantifying rhythmic activities like walking and running
-- Comparing exercise intensity across sessions
-- Detecting changes in movement patterns that may not be visually apparent
-
-## Data Storage Location
-
-The data is stored in the device's local storage. The app uses the `path_provider` package to determine the correct directory for saving files.
-
-For Android, the path is typically:
-```
-/Android/data/iot.games.flutter_face_tracking_excercise_app/files/face_tracking_data/
-```
-
-Use `path_provider` to get the correct path for iOS and Android.
+  ```json
+  [
+    {
+      "timestamp": "2025-03-30T12:34:56.789Z",
+      "activityType": "walking",
+      "sequenceLength": 100,
+      "cameraFps": 30,
+      "coordinates": [[0.45, 0.32], [0.46, 0.33], ...]
+    },
+    {
+      "timestamp": "2025-03-30T12:40:12.345Z",
+      "activityType": "standing",
+      "sequenceLength": 100,
+      "cameraFps": 30,
+      "coordinates": [[0.50, 0.50], [0.51, 0.51], ...]
+    }
+  ]
+  ```
 
 ## Project Structure
 
 ```
 lib/
 ├── constants/
-│   └── constants.dart        # Application constants
+│   └── constants.dart                    # Application constants
 ├── cubit/
-│   ├── face_detection_cubit.dart    # State management
-│   └── face_detection_state.dart    # State definitions
+│   ├── face_detection_cubit.dart         # State management, calibration & prediction loop
+│   └── face_detection_state.dart         # State definitions
 ├── device/
-│   └── mlkit_face_camera_repository.dart  # Camera and ML Kit integration
+│   └── mlkit_face_camera_repository.dart # Camera, ML Kit face center, size & timestamps
 ├── models/
-│   └── face_tracking_session.dart   # Data model for tracking sessions
+│   └── face_tracking_session.dart        # Data model for exported JSON sessions
 ├── screens/
-│   └── face_tracking_screen.dart    # Main UI screen
+│   └── face_tracking_screen.dart         # Main camera UI, calibration dialog & overlays
 ├── services/
-│   ├── model_service.dart     # TensorFlow Lite model handling
-│   └── fft_service.dart       # Fast Fourier Transform service
+│   ├── prototype_matcher_service.dart    # 10s calibration, Butterworth DSP & 2D butterfly matcher
+│   ├── model_service.dart                # Offline TFLite (flutter_litert) fallback service
+│   └── fft_service.dart                  # Fast Fourier Transform service
 ├── utils/
-│   └── outlier_detection_utils.dart # MAD outlier detection algorithm
+│   └── outlier_detection_utils.dart      # MAD outlier detection algorithm
 ├── widgets/
-│   ├── dot_painter.dart       # Visual indicator for face tracking
-│   ├── frequency_bar_chart_widget.dart # Display for frequency analysis
-│   ├── metadata_indicator_widget.dart  # Display for FPS and points info
-│   ├── model_results_widget.dart  # Display for model predictions
-│   ├── outlier_visualization_widget.dart # Visualization for outlier detection
-│   └── status_message_widget.dart  # Display for status messages
-└── main.dart                # Application entry point
+│   ├── dot_painter.dart                  # Face tracking dot overlay
+│   ├── trajectory_comparison_widget.dart # Live vs. calibrated 16x16 butterfly trajectory overlay
+│   ├── frequency_bar_chart_widget.dart   # Frequency spectrum & cadence display
+│   ├── metadata_indicator_widget.dart    # FPS and buffer status
+│   ├── model_results_widget.dart         # Activity prediction & confidence bar
+│   ├── outlier_visualization_widget.dart # MAD outlier visualization
+│   └── status_message_widget.dart        # Toast/status banner
+└── main.dart                             # Application entry point
 ```
-
-## Machine Learning Integration
-
-### Training a Model
-
-The data collected with this app is designed to be used with the Face Activity Classifier ML model located in the `ml_models/face_activity/` directory. See the [ML model README](ml_models/face_activity/README.md) for details on how to train a model with the collected data.
-
-### Using a Trained Model
-
-After training the model:
-
-1. Copy the generated TensorFlow Lite model (`face_activity_classifier.tflite`) to the `assets/models/` directory
-2. Copy the class names file (`class_names.json`) to the `assets/models/` directory
-3. Ensure these assets are included in your `pubspec.yaml`:
-   ```yaml
-   flutter:
-     assets:
-       - assets/models/
-   ```
-4. Run the app and enjoy real-time activity predictions!
-
-## Customization
-
-### Constants
-
-You can modify various parameters in `constants/constants.dart`:
-
-- `sequenceLength`: Number of data points to collect per session
-- `cameraFps`: Camera frame rate for tracking
-- `dotRadius`: Size of the tracking dot
-- `smilingThreshold`: Threshold for smile detection (not currently used for classification)
-- `madOutlierThreshold`: Sensitivity of the MAD outlier detection (lower values = more aggressive filtering)
-- `assetsModelFolder`: Folder where the model files are stored
-- `modelFilename`: Name of the TensorFlow Lite model file
-- `classNamesFilename`: Name of the class names file
-
-### Adding New Activity Types
-
-To add predefined activity types:
-
-1. Add constants in `constants/constants.dart`
-2. Add convenience methods in `face_detection_cubit.dart`
-3. Add buttons in `face_tracking_screen.dart`
-4. Update the machine learning model to recognize the new activities
 
 ## Troubleshooting
 
-- **Camera not initializing**: Ensure camera permissions are granted
-- **Face not detected**: Ensure adequate lighting and position your face within camera view
-- **App crashing**: Check logs for ML Kit or camera-related errors
-- **Data not saving**: Verify storage permissions are granted
-- **Model not loading**: Ensure model files are in the correct location and pubspec.yaml is properly configured
-- **Poor predictions**: Collect more training data or adjust the model architecture in the Python script
-- **Low outlier detection**: Adjust the `madOutlierThreshold` constant (lower values increase sensitivity)
-- **Frequency analysis not working**: Ensure there is enough face movement data and try adjusting device position
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
+* **Calibration fails ("Not enough valid face frames"):** Ensure your face stays inside the camera frame with adequate lighting for the full 10-second capture.
+* **False positives or missed detections:** Recalibrate from your normal workout pace and distance; check the Trajectory overlay to confirm the live trail overlaps the cyan calibrated heatmap.
+* **Camera not initializing:** Verify camera permissions are granted.
+* **Offline model not loading:** Confirm `face_activity_classifier.tflite` and `class_names.json` are in `assets/models/` and declared in `pubspec.yaml`.
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 ## Acknowledgments
 

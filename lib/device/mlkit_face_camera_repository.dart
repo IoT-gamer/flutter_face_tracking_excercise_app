@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
@@ -57,11 +58,10 @@ class MLKITFaceCameraRepository {
       ResolutionPreset.high,
       fps: AppConstants.cameraFps,
       enableAudio: AppConstants.enableAudio,
-      imageFormatGroup:
-          Platform.isAndroid
-              ? ImageFormatGroup
-                  .nv21 // for Android
-              : ImageFormatGroup.bgra8888, // for iOS
+      imageFormatGroup: Platform.isAndroid
+          ? ImageFormatGroup
+                .nv21 // for Android
+          : ImageFormatGroup.bgra8888, // for iOS
     );
     print('camera initialized: ${_cameraController.value.isInitialized}');
     print('start camera initialize');
@@ -169,8 +169,11 @@ class MLKITFaceCameraRepository {
       final faces = await _faceDetector.processImage(inputImage);
       final largestFace = _getLargestFace(faces);
       if (largestFace != null) {
+        final box = largestFace.boundingBox;
         return {
           'center': _getFaceCenter(largestFace),
+          'faceSize': math.sqrt(box.width * box.height),
+          'timestampMs': DateTime.now().millisecondsSinceEpoch.toDouble(),
           'smilingProbability': largestFace.smilingProbability,
         };
       } else {

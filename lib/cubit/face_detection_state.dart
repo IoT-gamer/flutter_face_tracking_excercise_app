@@ -33,6 +33,18 @@ class FaceDetectionState extends Equatable {
   final bool isRecording;
   final String recordingActivity;
 
+  // Few-shot calibration & trajectory visualization fields
+  final bool isCalibrating;
+  final int calibrationSecondsLeft;
+  final String calibratingMachineName;
+  final List<String> savedPrototypes;
+  final bool showTrajectoryOverlay;
+  final List<List<double>> liveTrajectory;
+  final List<double> calibratedGrid;
+  final String matchedPrototypeName;
+  final double matchRawScore;
+  final double matchThreshold;
+
   const FaceDetectionState({
     this.cameraController,
     required this.isSmiling,
@@ -60,6 +72,16 @@ class FaceDetectionState extends Equatable {
     required this.showFrequencyChart,
     required this.isRecording,
     required this.recordingActivity,
+    required this.isCalibrating,
+    required this.calibrationSecondsLeft,
+    required this.calibratingMachineName,
+    required this.savedPrototypes,
+    required this.showTrajectoryOverlay,
+    required this.liveTrajectory,
+    required this.calibratedGrid,
+    required this.matchedPrototypeName,
+    required this.matchRawScore,
+    required this.matchThreshold,
   });
 
   factory FaceDetectionState.initial() {
@@ -90,6 +112,16 @@ class FaceDetectionState extends Equatable {
       showFrequencyChart: false,
       isRecording: false,
       recordingActivity: "",
+      isCalibrating: false,
+      calibrationSecondsLeft: 0,
+      calibratingMachineName: "",
+      savedPrototypes: const [],
+      showTrajectoryOverlay: false,
+      liveTrajectory: const [],
+      calibratedGrid: const [],
+      matchedPrototypeName: "",
+      matchRawScore: 0.0,
+      matchThreshold: 0.0,
     );
   }
 
@@ -121,6 +153,16 @@ class FaceDetectionState extends Equatable {
     showFrequencyChart,
     isRecording,
     recordingActivity,
+    isCalibrating,
+    calibrationSecondsLeft,
+    calibratingMachineName,
+    savedPrototypes,
+    showTrajectoryOverlay,
+    liveTrajectory,
+    calibratedGrid,
+    matchedPrototypeName,
+    matchRawScore,
+    matchThreshold,
   ];
 
   @override
@@ -153,6 +195,16 @@ class FaceDetectionState extends Equatable {
     bool? showFrequencyChart,
     bool? isRecording,
     String? recordingActivity,
+    bool? isCalibrating,
+    int? calibrationSecondsLeft,
+    String? calibratingMachineName,
+    List<String>? savedPrototypes,
+    bool? showTrajectoryOverlay,
+    List<List<double>>? liveTrajectory,
+    List<double>? calibratedGrid,
+    String? matchedPrototypeName,
+    double? matchRawScore,
+    double? matchThreshold,
   }) {
     return FaceDetectionState(
       cameraController: cameraController ?? this.cameraController,
@@ -183,6 +235,19 @@ class FaceDetectionState extends Equatable {
       showFrequencyChart: showFrequencyChart ?? this.showFrequencyChart,
       isRecording: isRecording ?? this.isRecording,
       recordingActivity: recordingActivity ?? this.recordingActivity,
+      isCalibrating: isCalibrating ?? this.isCalibrating,
+      calibrationSecondsLeft:
+          calibrationSecondsLeft ?? this.calibrationSecondsLeft,
+      calibratingMachineName:
+          calibratingMachineName ?? this.calibratingMachineName,
+      savedPrototypes: savedPrototypes ?? this.savedPrototypes,
+      showTrajectoryOverlay:
+          showTrajectoryOverlay ?? this.showTrajectoryOverlay,
+      liveTrajectory: liveTrajectory ?? this.liveTrajectory,
+      calibratedGrid: calibratedGrid ?? this.calibratedGrid,
+      matchedPrototypeName: matchedPrototypeName ?? this.matchedPrototypeName,
+      matchRawScore: matchRawScore ?? this.matchRawScore,
+      matchThreshold: matchThreshold ?? this.matchThreshold,
     );
   }
 }
