@@ -42,6 +42,11 @@ class FaceDetectionState extends Equatable {
   final double matchRawScore;
   final double matchThreshold;
 
+  // Step counter fields
+  final int stepCount;
+  final double stepsPerMinute;
+  final bool showStepCounter;
+
   bool get hasPrototypes => savedPrototypes.isNotEmpty;
 
   const FaceDetectionState({
@@ -77,6 +82,9 @@ class FaceDetectionState extends Equatable {
     required this.matchedPrototypeName,
     required this.matchRawScore,
     required this.matchThreshold,
+    required this.stepCount,
+    required this.stepsPerMinute,
+    required this.showStepCounter,
   });
 
   factory FaceDetectionState.initial() {
@@ -113,6 +121,9 @@ class FaceDetectionState extends Equatable {
       matchedPrototypeName: '',
       matchRawScore: 0.0,
       matchThreshold: 0.0,
+      stepCount: 0,
+      stepsPerMinute: 0.0,
+      showStepCounter: true,
     );
   }
 
@@ -150,6 +161,9 @@ class FaceDetectionState extends Equatable {
     matchedPrototypeName,
     matchRawScore,
     matchThreshold,
+    stepCount,
+    stepsPerMinute,
+    showStepCounter,
   ];
 
   @override
@@ -188,6 +202,9 @@ class FaceDetectionState extends Equatable {
     String? matchedPrototypeName,
     double? matchRawScore,
     double? matchThreshold,
+    int? stepCount,
+    double? stepsPerMinute,
+    bool? showStepCounter,
   }) {
     return FaceDetectionState(
       cameraController: cameraController ?? this.cameraController,
@@ -227,6 +244,9 @@ class FaceDetectionState extends Equatable {
       matchedPrototypeName: matchedPrototypeName ?? this.matchedPrototypeName,
       matchRawScore: matchRawScore ?? this.matchRawScore,
       matchThreshold: matchThreshold ?? this.matchThreshold,
+      stepCount: stepCount ?? this.stepCount,
+      stepsPerMinute: stepsPerMinute ?? this.stepsPerMinute,
+      showStepCounter: showStepCounter ?? this.showStepCounter,
     );
   }
 }

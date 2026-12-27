@@ -11,6 +11,7 @@ import '../widgets/metadata_indicator_widget.dart';
 import '../widgets/model_results_widget.dart';
 import '../widgets/outlier_visualization_widget.dart';
 import '../widgets/status_message_widget.dart';
+import '../widgets/step_counter_widget.dart';
 import '../widgets/trajectory_comparison_widget.dart';
 
 class FaceTrackingScreen extends StatelessWidget {
@@ -361,7 +362,63 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
                     ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8.0),
+                      child: GestureDetector(
+                        onTap: () {
+                          faceDetectionCubit.toggleStepCounter();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 5,
+                            horizontal: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: state.showStepCounter
+                                ? Colors.teal.withOpacity(0.75)
+                                : Colors.black.withOpacity(0.7),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                state.showStepCounter
+                                    ? Icons.directions_walk
+                                    : Icons.directions_walk_outlined,
+                                color: Colors.white,
+                                size: 16,
+                              ),
+                              const SizedBox(width: 4),
+                              const Text(
+                                'Steps',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  decoration: TextDecoration.none,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
+                ),
+              ),
+
+              // Step counter HUD - top-left
+              Positioned(
+                top: 10,
+                left: 10,
+                child: StepCounterWidget(
+                  stepCount: state.stepCount,
+                  stepsPerMinute: state.stepsPerMinute,
+                  isExercising:
+                      state.currentActivity != AppConstants.activityStanding &&
+                      state.currentActivity != 'Unknown',
+                  isVisible: state.showStepCounter,
+                  onReset: () => faceDetectionCubit.resetStepCount(),
                 ),
               ),
 

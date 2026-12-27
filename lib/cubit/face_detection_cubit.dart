@@ -9,6 +9,7 @@ import '../constants/constants.dart';
 import '../device/mlkit_face_camera_repository.dart';
 import '../services/fft_service.dart';
 import '../services/prototype_matcher_service.dart';
+import '../services/step_counter_service.dart';
 import '../utils/outlier_detection_utils.dart';
 
 part 'face_detection_state.dart';
@@ -20,6 +21,7 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
        _fftService = FFTService(),
        _prototypeMatcher = PrototypeMatcherService(),
        _hysteresis = ActivityHysteresis(),
+       _stepCounter = StepCounterService(),
        super(FaceDetectionState.initial());
 
   final MLKITFaceCameraRepository _mlkitFaceCameraRepository;
@@ -37,6 +39,8 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
   Timer? _calibrationTickTimer;
 
   final List<List<double>> _calibrationBuffer = [];
+
+  final StepCounterService _stepCounter;
 
   // Load saved 10-second calibration prototypes from local storage
   Future<void> _loadSavedPrototypes() async {
@@ -434,6 +438,7 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
 
             // Skip pushing sentinel values into the buffer when ML Kit loses the face
             if (centerX == -9999 || centerY == -9999) {
+              _stepCounter.resetFilter();
               emit(
                 state.copyWith(
                   isSmiling: false,
@@ -450,12 +455,24 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
                 (face['timestampMs'] as num?)?.toDouble() ??
                 DateTime.now().millisecondsSinceEpoch.toDouble();
 
-            final sample = <double>[
-              centerX / _screenWidth,
-              centerY / _screenHeight,
-              faceSize,
-              tsMs,
-            ];
+            final double normX = centerX / _screenWidth;
+            final double normY = centerY / _screenHeight;
+            final sample = <double>[normX, normY, faceSize, tsMs];
+
+            // Gate step counting by calibrated exercise state when prototypes exist
+            final bool isExercising =
+                !state.isCalibrating &&
+                (!state.hasPrototypes ||
+                    (state.currentActivity != AppConstants.activityStanding &&
+                        state.currentActivity != 'Unknown'));
+
+            final stepSnapshot = _stepCounter.processSample(
+              y: normY,
+              faceSize: faceSize,
+              timestampMs: tsMs,
+              isExercising: isExercising,
+              calibRms: _activePrototypeCalibRms(),
+            );
 
             if (state.isCalibrating) {
               _calibrationBuffer.add(sample);
@@ -475,6 +492,8 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
                 centerX: centerX.toInt(),
                 centerY: centerY.toInt(),
                 queue: updatedQueue,
+                stepCount: stepSnapshot.stepCount,
+                stepsPerMinute: stepSnapshot.stepsPerMinute,
               ),
             );
           });
@@ -518,6 +537,24 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
     }
+  }
+
+  void resetStepCount() {
+    _stepCounter.resetAll();
+    emit(state.copyWith(stepCount: 0, stepsPerMinute: 0.0));
+  }
+
+  void toggleStepCounter() {
+    emit(state.copyWith(showStepCounter: !state.showStepCounter));
+  }
+
+  double _activePrototypeCalibRms() {
+    for (final proto in _prototypeMatcher.prototypes) {
+      if (proto.name == state.currentActivity) {
+        return proto.calibRms;
+      }
+    }
+    return 0.0;
   }
 
   // Clean up
