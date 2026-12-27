@@ -3,22 +3,16 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'device/mlkit_face_camera_repository.dart';
 import 'screens/face_tracking_screen.dart';
-import 'services/model_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   WakelockPlus.enable();
 
-  // Initialize model service
-  final modelService = ModelService();
-
-  runApp(MyApp(modelService: modelService));
+  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
-  final ModelService modelService;
-
-  const MyApp({super.key, required this.modelService});
+  const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +24,6 @@ class MyApp extends StatelessWidget {
       ),
       home: FaceTrackingScreen(
         mlkitFaceCameraRepository: MLKITFaceCameraRepository(),
-        modelService: modelService,
       ),
     );
   }

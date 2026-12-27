@@ -1,13 +1,10 @@
 /// Constants used throughout the application
 class AppConstants {
-  // File names for saved data
-  static const String faceDataFilename = 'face_tracking_data.json';
-
   // Face detection settings
   static const double smilingThreshold =
       0.8; // Probability threshold for detecting a smile
   static const int sequenceLength =
-      100; // Number of data points to save at once
+      100; // Number of data points to keep in the rolling buffer
 
   // Outlier detection settings
   static const double madOutlierThreshold =
@@ -23,12 +20,6 @@ class AppConstants {
   static const int statusMessageDuration =
       3; // Duration in seconds for status messages
 
-  // Activity types
-  static const String activityWalking = 'walking';
+  // Default non-exercising activity label
   static const String activityStanding = 'standing';
-
-  // Trained ML Model settings
-  static const String assetsModelFolder = 'assets/models/';
-  static const String modelFilename = 'face_activity_classifier.tflite';
-  static const String classNamesFilename = 'class_names.json';
 }

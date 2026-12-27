@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../constants/constants.dart';
 import '../cubit/face_detection_cubit.dart';
 import '../device/mlkit_face_camera_repository.dart';
-import '../services/model_service.dart';
 import '../widgets/dot_painter.dart';
 import '../widgets/frequency_bar_chart_widget.dart';
 import '../widgets/metadata_indicator_widget.dart';
@@ -18,18 +17,15 @@ class FaceTrackingScreen extends StatelessWidget {
   const FaceTrackingScreen({
     super.key,
     required this.mlkitFaceCameraRepository,
-    required this.modelService,
   });
 
   final MLKITFaceCameraRepository mlkitFaceCameraRepository;
-  final ModelService modelService;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (context) => FaceDetectionCubit(
         mlkitFaceCameraRepository: mlkitFaceCameraRepository,
-        modelService: modelService,
       ),
       child: const HomePage(),
     );
@@ -44,48 +40,13 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final TextEditingController _customActivityController =
-      TextEditingController();
+  final TextEditingController _machineNameController = TextEditingController();
 
   @override
   void dispose() {
-    _customActivityController.dispose();
+    _machineNameController.dispose();
     context.read<FaceDetectionCubit>().cleanUp();
     super.dispose();
-  }
-
-  void _showCustomActivityDialog(
-    BuildContext context,
-    FaceDetectionCubit cubit,
-  ) {
-    showDialog(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: const Text('Save Custom Activity'),
-          content: TextField(
-            controller: _customActivityController,
-            decoration: const InputDecoration(hintText: 'Enter activity name'),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () {
-                if (_customActivityController.text.isNotEmpty) {
-                  cubit.toggleRecording(_customActivityController.text);
-                  _customActivityController.clear();
-                  Navigator.pop(dialogContext);
-                }
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
-    );
   }
 
   void _showCalibrateMachineDialog(
@@ -114,14 +75,14 @@ class _HomePageState extends State<HomePage> {
                   return ActionChip(
                     label: Text(preset),
                     onPressed: () {
-                      _customActivityController.text = preset;
+                      _machineNameController.text = preset;
                     },
                   );
                 }).toList(),
               ),
               const SizedBox(height: 10),
               TextField(
-                controller: _customActivityController,
+                controller: _machineNameController,
                 decoration: const InputDecoration(
                   hintText: 'Machine / exercise name',
                   border: OutlineInputBorder(),
@@ -136,10 +97,10 @@ class _HomePageState extends State<HomePage> {
             ),
             ElevatedButton(
               onPressed: () {
-                final name = _customActivityController.text.trim();
+                final name = _machineNameController.text.trim();
                 if (name.isNotEmpty) {
                   cubit.calibrateCustomMachine(name);
-                  _customActivityController.clear();
+                  _machineNameController.clear();
                   Navigator.pop(dialogContext);
                 }
               },
@@ -160,9 +121,7 @@ class _HomePageState extends State<HomePage> {
       backgroundColor: Colors.black,
       body: BlocBuilder<FaceDetectionCubit, FaceDetectionState>(
         builder: (context, state) {
-          final double overlaysBottomOffset = state.savedPrototypes.isNotEmpty
-              ? 295
-              : 255;
+          final double overlaysBottomOffset = state.hasPrototypes ? 190 : 150;
 
           return Stack(
             fit: StackFit.expand,
@@ -230,8 +189,8 @@ class _HomePageState extends State<HomePage> {
                   child: StatusMessageWidget(message: state.statusMessage),
                 ),
 
-              // Model / prototype prediction results - positioned at the top
-              if (state.modelAvailable)
+              // Prototype prediction results - positioned at the top
+              if (state.hasPrototypes)
                 Positioned(
                   top: state.statusMessage.isNotEmpty ? 120 : 50,
                   left: 0,
@@ -240,8 +199,7 @@ class _HomePageState extends State<HomePage> {
                     child: Column(
                       children: [
                         ModelResultsWidget(
-                          modelAvailable: state.modelAvailable,
-                          modelLoaded: state.modelLoaded,
+                          isVisible: state.hasPrototypes,
                           currentActivity: state.currentActivity,
                           confidenceScore: state.confidenceScore,
                         ),
@@ -277,9 +235,9 @@ class _HomePageState extends State<HomePage> {
                       fps: AppConstants.cameraFps,
                       queueLength: state.queue.length,
                       maxQueueLength: AppConstants.sequenceLength,
-                      modelLoaded: state.modelLoaded,
+                      prototypeCount: state.savedPrototypes.length,
                     ),
-                    if (state.modelLoaded)
+                    if (state.hasPrototypes)
                       Padding(
                         padding: const EdgeInsets.only(top: 8.0),
                         child: GestureDetector(
@@ -416,7 +374,7 @@ class _HomePageState extends State<HomePage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     // Saved calibrated machines strip
-                    if (state.savedPrototypes.isNotEmpty)
+                    if (state.hasPrototypes)
                       SizedBox(
                         height: 38,
                         child: ListView.separated(
@@ -458,7 +416,9 @@ class _HomePageState extends State<HomePage> {
                       child: SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
-                          onPressed: state.isCalibrating
+                          onPressed:
+                              state.cameraController == null ||
+                                  state.isCalibrating
                               ? null
                               : () => _showCalibrateMachineDialog(
                                   context,
@@ -484,189 +444,24 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
 
-                    Container(
+                    // Start detection button
+                    Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
                         vertical: 6,
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: () async {
-                                await faceDetectionCubit.setUpFaceDetection();
-                                faceDetectionCubit.subscribeToFaceDetection();
-                              },
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                              ),
-                              child: const Text('Start Detection'),
-                            ),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () async {
+                            await faceDetectionCubit.setUpFaceDetection();
+                            faceDetectionCubit.subscribeToFaceDetection();
+                          },
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Builder(
-                              builder: (context) {
-                                final bool isWalking =
-                                    state.isRecording &&
-                                    state.recordingActivity ==
-                                        AppConstants.activityWalking;
-                                return ElevatedButton(
-                                  onPressed: () =>
-                                      faceDetectionCubit.toggleRecording(
-                                        AppConstants.activityWalking,
-                                      ),
-                                  style: ElevatedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 12,
-                                    ),
-                                    backgroundColor: isWalking
-                                        ? Colors.red.shade700
-                                        : null,
-                                  ),
-                                  child: Text(
-                                    isWalking ? 'Stop Walking' : 'Save Walking',
-                                    style: TextStyle(
-                                      color: isWalking ? Colors.white : null,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          Expanded(
-                            child: Builder(
-                              builder: (context) {
-                                final bool isStanding =
-                                    state.isRecording &&
-                                    state.recordingActivity ==
-                                        AppConstants.activityStanding;
-                                return ElevatedButton(
-                                  onPressed: () =>
-                                      faceDetectionCubit.toggleRecording(
-                                        AppConstants.activityStanding,
-                                      ),
-                                  style: ElevatedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 12,
-                                    ),
-                                    backgroundColor: isStanding
-                                        ? Colors.red.shade700
-                                        : null,
-                                  ),
-                                  child: Text(
-                                    isStanding
-                                        ? 'Stop Standing'
-                                        : 'Save Standing',
-                                    style: TextStyle(
-                                      color: isStanding ? Colors.white : null,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Builder(
-                              builder: (context) {
-                                final bool isCustom =
-                                    state.isRecording &&
-                                    state.recordingActivity !=
-                                        AppConstants.activityWalking &&
-                                    state.recordingActivity !=
-                                        AppConstants.activityStanding;
-
-                                return ElevatedButton(
-                                  onPressed: () {
-                                    if (state.isRecording && isCustom) {
-                                      faceDetectionCubit.stopRecording();
-                                    } else {
-                                      _showCustomActivityDialog(
-                                        context,
-                                        faceDetectionCubit,
-                                      );
-                                    }
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 12,
-                                    ),
-                                    backgroundColor: isCustom
-                                        ? Colors.red.shade700
-                                        : Colors.green.shade700,
-                                  ),
-                                  child: Text(
-                                    isCustom
-                                        ? 'Stop ${state.recordingActivity}'
-                                        : 'Custom Activity',
-                                    style: const TextStyle(color: Colors.white),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: () =>
-                                  faceDetectionCubit.exportFaceData(),
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                                backgroundColor: Colors.blue.shade700,
-                              ),
-                              child: const Text(
-                                'Export Data',
-                                style: TextStyle(color: Colors.white),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: () =>
-                                  faceDetectionCubit.deleteAllFaceData(),
-                              style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                                backgroundColor: Colors.red.shade700,
-                              ),
-                              child: const Text(
-                                'Delete Data',
-                                style: TextStyle(color: Colors.white),
-                              ),
-                            ),
-                          ),
-                        ],
+                          child: const Text('Start Detection'),
+                        ),
                       ),
                     ),
                   ],

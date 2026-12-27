@@ -4,14 +4,14 @@ class MetadataIndicatorWidget extends StatelessWidget {
   final int fps;
   final int queueLength;
   final int maxQueueLength;
-  final bool modelLoaded;
+  final int prototypeCount;
 
   const MetadataIndicatorWidget({
     super.key,
     required this.fps,
     required this.queueLength,
     required this.maxQueueLength,
-    required this.modelLoaded,
+    required this.prototypeCount,
   });
 
   @override
@@ -19,7 +19,7 @@ class MetadataIndicatorWidget extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
       decoration: BoxDecoration(
-        color: Colors.black.withAlpha(179), // Approx 0.7 opacity
+        color: Colors.black.withAlpha(179),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
@@ -41,10 +41,10 @@ class MetadataIndicatorWidget extends StatelessWidget {
               decoration: TextDecoration.none,
             ),
           ),
-          if (modelLoaded)
-            const Text(
-              'Model: Active',
-              style: TextStyle(
+          if (prototypeCount > 0)
+            Text(
+              'Prototypes: $prototypeCount',
+              style: const TextStyle(
                 color: Colors.green,
                 fontSize: 12,
                 fontWeight: FontWeight.bold,

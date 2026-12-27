@@ -1,19 +1,13 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:bloc/bloc.dart';
 import 'package:camera/camera.dart';
 import 'package:circular_buffer/circular_buffer.dart';
 import 'package:equatable/equatable.dart';
-import 'package:file_picker/file_picker.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../constants/constants.dart';
 import '../device/mlkit_face_camera_repository.dart';
-import '../models/face_tracking_session.dart';
 import '../services/fft_service.dart';
-import '../services/model_service.dart';
 import '../services/prototype_matcher_service.dart';
 import '../utils/outlier_detection_utils.dart';
 
@@ -22,48 +16,27 @@ part 'face_detection_state.dart';
 class FaceDetectionCubit extends Cubit<FaceDetectionState> {
   FaceDetectionCubit({
     required MLKITFaceCameraRepository mlkitFaceCameraRepository,
-    required ModelService modelService,
   }) : _mlkitFaceCameraRepository = mlkitFaceCameraRepository,
-       _modelService = modelService,
        _fftService = FFTService(),
        _prototypeMatcher = PrototypeMatcherService(),
        _hysteresis = ActivityHysteresis(),
        super(FaceDetectionState.initial());
 
   final MLKITFaceCameraRepository _mlkitFaceCameraRepository;
-  final ModelService _modelService;
   final FFTService _fftService;
   final PrototypeMatcherService _prototypeMatcher;
   final ActivityHysteresis _hysteresis;
 
   StreamSubscription? _faceDetectionStreamSubscription;
   CameraController? _cameraController;
-  late File _dataFile;
   late double _screenWidth;
   late double _screenHeight;
 
   Timer? _predictionTimer;
   Timer? _fftTimer;
-  Timer? _recordingTimer;
-  Timer? _timeoutTimer;
   Timer? _calibrationTickTimer;
 
   final List<List<double>> _calibrationBuffer = [];
-
-  static const String _faceDataFilename = AppConstants.faceDataFilename;
-
-  // Get path for saving face detection result
-  Future<String?> get _localPath async {
-    final directory = await getExternalStorageDirectory();
-    print('directory path: ${directory?.path}');
-    return directory?.path;
-  }
-
-  // Get unified data file for saving face detection results
-  Future<File> get _localDataFile async {
-    final path = await _localPath;
-    return File('$path/$_faceDataFilename');
-  }
 
   // Load saved 10-second calibration prototypes from local storage
   Future<void> _loadSavedPrototypes() async {
@@ -75,54 +48,11 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
     emit(
       state.copyWith(
         savedPrototypes: names,
-        modelAvailable: true,
-        modelLoaded: true,
         calibratedGrid: firstProto.displayGrid,
         matchedPrototypeName: firstProto.name,
         matchThreshold: firstProto.threshold,
       ),
     );
-  }
-
-  // Check if offline TFLite model is available and load it (fallback when no prototypes exist)
-  Future<void> checkModelAvailability() async {
-    try {
-      final isAvailable = await _modelService.areModelsInAssets();
-      emit(
-        state.copyWith(
-          modelAvailable: isAvailable || _prototypeMatcher.hasPrototypes,
-        ),
-      );
-
-      if (isAvailable) {
-        final isLoaded = await _modelService.initialize();
-        emit(
-          state.copyWith(
-            modelLoaded: isLoaded || _prototypeMatcher.hasPrototypes,
-            statusMessage: isLoaded
-                ? 'Model loaded successfully'
-                : 'Failed to load model',
-          ),
-        );
-
-        if (isLoaded) {
-          Future.delayed(
-            const Duration(seconds: AppConstants.statusMessageDuration),
-            () {
-              if (!isClosed) emit(state.copyWith(statusMessage: ''));
-            },
-          );
-        }
-      }
-    } catch (e) {
-      emit(
-        state.copyWith(
-          error: 'Error checking model availability: ${e.toString()}',
-          modelAvailable: _prototypeMatcher.hasPrototypes,
-          modelLoaded: _prototypeMatcher.hasPrototypes,
-        ),
-      );
-    }
   }
 
   // Helper method to get a deep-copied List from CircularBuffer
@@ -134,17 +64,15 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
     return result;
   }
 
-  // Extract 2D [x, y] pairs for TFLite fallback, MAD outlier viz, and JSON export
+  // Extract 2D [x, y] pairs for MAD outlier visualization and FFT
   List<List<double>> _extractXY(List<List<double>> frames) {
     return frames.map((p) => <double>[p[0], p[1]]).toList();
   }
 
-  // Start periodic predictions (runs for prototypes, active calibration, or offline model)
+  // Start periodic predictions (runs when prototypes exist or during active calibration)
   void startPeriodicPredictions() {
     if (_predictionTimer == null &&
-        (state.modelLoaded ||
-            _prototypeMatcher.hasPrototypes ||
-            state.isCalibrating)) {
+        (_prototypeMatcher.hasPrototypes || state.isCalibrating)) {
       _predictionTimer = Timer.periodic(
         const Duration(milliseconds: 350),
         (_) => _makePrediction(),
@@ -307,8 +235,6 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
               savedPrototypes: _prototypeMatcher.prototypes
                   .map((p) => p.name)
                   .toList(),
-              modelAvailable: true,
-              modelLoaded: true,
               calibratedGrid: proto.displayGrid,
               matchedPrototypeName: proto.name,
               matchThreshold: proto.threshold,
@@ -345,12 +271,18 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
     final remainingNames = remaining.map((p) => p.name).toList();
     _hysteresis.reset();
 
-    final hasOfflineModel = _modelService.isModelLoaded;
+    if (remaining.isEmpty && !state.isCalibrating) {
+      stopPeriodicPredictions();
+    }
+
     emit(
       state.copyWith(
         savedPrototypes: remainingNames,
-        modelAvailable: remaining.isNotEmpty || hasOfflineModel,
-        modelLoaded: remaining.isNotEmpty || hasOfflineModel,
+        currentActivity: remaining.isNotEmpty
+            ? state.currentActivity
+            : 'Unknown',
+        confidenceScore: remaining.isNotEmpty ? state.confidenceScore : 0.0,
+        matchRawScore: remaining.isNotEmpty ? state.matchRawScore : 0.0,
         calibratedGrid: remaining.isNotEmpty
             ? remaining.first.displayGrid
             : const [],
@@ -368,11 +300,9 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
     );
   }
 
-  // Run periodic prediction via few-shot prototype matcher (preferred) or TFLite fallback
+  // Run periodic prediction via the on-device few-shot prototype matcher
   Future<void> _makePrediction() async {
-    if ((!state.modelLoaded &&
-            !_prototypeMatcher.hasPrototypes &&
-            !state.isCalibrating) ||
+    if ((!_prototypeMatcher.hasPrototypes && !state.isCalibrating) ||
         state.queue.isEmpty) {
       return;
     }
@@ -399,57 +329,34 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
           ? (newTotalOutliers / newTotalPoints * 100)
           : 0.0;
 
-      // Primary path: on-device few-shot butterfly prototype matcher
-      if (_prototypeMatcher.hasPrototypes || state.isCalibrating) {
-        final match = await _prototypeMatcher.matchWindow(
-          originalFrames,
-          fallbackFps: AppConstants.cameraFps,
-        );
-        if (isClosed) return;
-
-        final String smoothedActivity = _prototypeMatcher.hasPrototypes
-            ? _hysteresis.update(match)
-            : state.currentActivity;
-
-        emit(
-          state.copyWith(
-            currentActivity: smoothedActivity,
-            confidenceScore: match.confidence,
-            dominantFrequency: match.cadenceHz > 0
-                ? match.cadenceHz
-                : state.dominantFrequency,
-            liveTrajectory: match.liveTrajectory,
-            calibratedGrid: match.calibratedGrid.isNotEmpty
-                ? match.calibratedGrid
-                : state.calibratedGrid,
-            matchedPrototypeName: match.matchedPrototypeName.isNotEmpty
-                ? match.matchedPrototypeName
-                : state.matchedPrototypeName,
-            matchRawScore: match.rawScore,
-            matchThreshold: match.threshold > 0
-                ? match.threshold
-                : state.matchThreshold,
-            originalCoordinates: originalXY,
-            filteredCoordinates: filteredXY,
-            adjustedPoints: adjustedPoints,
-            currentOutliers: currentOutliers,
-            totalPoints: newTotalPoints,
-            totalOutliersDetected: newTotalOutliers,
-            outlierPercentage: newOutlierPercentage,
-          ),
-        );
-        return;
-      }
-
-      // Fallback path: offline-trained 1D CNN TFLite model
-      if (!_modelService.isModelLoaded) return;
-      final prediction = await _modelService.runInference(filteredXY);
+      final match = await _prototypeMatcher.matchWindow(
+        originalFrames,
+        fallbackFps: AppConstants.cameraFps,
+      );
       if (isClosed) return;
+
+      final String smoothedActivity = _prototypeMatcher.hasPrototypes
+          ? _hysteresis.update(match)
+          : state.currentActivity;
 
       emit(
         state.copyWith(
-          currentActivity: prediction['class'],
-          confidenceScore: prediction['confidence'],
+          currentActivity: smoothedActivity,
+          confidenceScore: match.confidence,
+          dominantFrequency: match.cadenceHz > 0
+              ? match.cadenceHz
+              : state.dominantFrequency,
+          liveTrajectory: match.liveTrajectory,
+          calibratedGrid: match.calibratedGrid.isNotEmpty
+              ? match.calibratedGrid
+              : state.calibratedGrid,
+          matchedPrototypeName: match.matchedPrototypeName.isNotEmpty
+              ? match.matchedPrototypeName
+              : state.matchedPrototypeName,
+          matchRawScore: match.rawScore,
+          matchThreshold: match.threshold > 0
+              ? match.threshold
+              : state.matchThreshold,
           originalCoordinates: originalXY,
           filteredCoordinates: filteredXY,
           adjustedPoints: adjustedPoints,
@@ -498,7 +405,6 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
       await getCamera();
       await initializeCamera();
       await createIsolate();
-      _dataFile = await _localDataFile;
       _screenWidth = state.cameraController!.value.previewSize!.height;
       _screenHeight = state.cameraController!.value.previewSize!.width;
 
@@ -506,235 +412,8 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
       emit(state.copyWith(showFrequencyChart: false));
 
       await _loadSavedPrototypes();
-      await checkModelAvailability();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
-    }
-  }
-
-  // Toggle recording state for an activity
-  void toggleRecording(String activityType) {
-    if (state.isRecording) {
-      final currentlyRecording = state.recordingActivity;
-      stopRecording();
-      if (currentlyRecording != activityType) {
-        _startRecording(activityType);
-      }
-    } else {
-      _startRecording(activityType);
-    }
-  }
-
-  // Start the timers and update state
-  void _startRecording(String activityType) {
-    emit(
-      state.copyWith(
-        isRecording: true,
-        recordingActivity: activityType,
-        statusMessage: 'Recording $activityType started...',
-      ),
-    );
-
-    saveFaceData(activityType);
-
-    _recordingTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      saveFaceData(activityType);
-    });
-
-    _timeoutTimer = Timer(const Duration(seconds: 120), () {
-      stopRecording();
-      if (!isClosed) {
-        emit(
-          state.copyWith(
-            statusMessage: 'Recording automatically stopped (120s limit)',
-          ),
-        );
-      }
-    });
-  }
-
-  // Stop all recording timers and reset state
-  void stopRecording() {
-    _recordingTimer?.cancel();
-    _recordingTimer = null;
-    _timeoutTimer?.cancel();
-    _timeoutTimer = null;
-
-    if (!isClosed) {
-      emit(
-        state.copyWith(
-          isRecording: false,
-          recordingActivity: '',
-          statusMessage: 'Recording stopped',
-        ),
-      );
-    }
-
-    Future.delayed(
-      const Duration(seconds: AppConstants.statusMessageDuration),
-      () {
-        if (!isClosed && !state.isRecording) {
-          emit(state.copyWith(statusMessage: ''));
-        }
-      },
-    );
-  }
-
-  // Save face detection result to file with activity type (preserves 2-column [x, y] schema)
-  Future<void> saveFaceData(String activityType) async {
-    try {
-      emit(state.copyWith(statusMessage: 'Saving $activityType data...'));
-
-      final originalXY = _extractXY(_queueToList(state.queue));
-      final filteredXY = OutlierDetectionUtils.filterOutliersMAD(
-        originalXY.map((p) => List<double>.from(p)).toList(),
-        threshold: AppConstants.madOutlierThreshold,
-      );
-      final adjustedPoints = _findAdjustedPoints(originalXY, filteredXY);
-      final int outliers = adjustedPoints.where((adjusted) => adjusted).length;
-
-      final session = FaceTrackingSession(
-        timestamp: DateTime.now(),
-        activityType: activityType,
-        sequenceLength: AppConstants.sequenceLength,
-        cameraFps: AppConstants.cameraFps,
-        coordinates: filteredXY,
-      );
-
-      List<dynamic> sessions = [];
-      if (await _dataFile.exists()) {
-        try {
-          final content = await _dataFile.readAsString();
-          if (content.isNotEmpty) {
-            sessions = jsonDecode(content);
-          }
-        } catch (e) {
-          print('Error reading existing data: $e');
-        }
-      }
-
-      sessions.add(session.toJson());
-      await _dataFile.writeAsString(jsonEncode(sessions));
-
-      emit(
-        state.copyWith(
-          statusMessage: '$activityType data saved successfully!',
-          originalCoordinates: originalXY,
-          filteredCoordinates: filteredXY,
-          adjustedPoints: adjustedPoints,
-          currentOutliers: outliers,
-        ),
-      );
-
-      Future.delayed(
-        const Duration(seconds: AppConstants.statusMessageDuration),
-        () {
-          if (!isClosed) emit(state.copyWith(statusMessage: ''));
-        },
-      );
-    } catch (e) {
-      emit(
-        state.copyWith(
-          error: e.toString(),
-          statusMessage: 'Error saving $activityType data',
-        ),
-      );
-      print('Error saving face data: $e');
-
-      Future.delayed(
-        const Duration(seconds: AppConstants.statusMessageDuration),
-        () {
-          if (!isClosed) emit(state.copyWith(statusMessage: ''));
-        },
-      );
-    }
-  }
-
-  Future<void> deleteAllFaceData() async {
-    try {
-      emit(state.copyWith(statusMessage: 'Deleting saved data...'));
-
-      if (await _dataFile.exists()) {
-        await _dataFile.delete();
-      }
-
-      emit(state.copyWith(statusMessage: 'Data deleted successfully!'));
-
-      Future.delayed(
-        const Duration(seconds: AppConstants.statusMessageDuration),
-        () {
-          if (!isClosed) emit(state.copyWith(statusMessage: ''));
-        },
-      );
-    } catch (e) {
-      emit(
-        state.copyWith(
-          error: e.toString(),
-          statusMessage: 'Error deleting data',
-        ),
-      );
-
-      Future.delayed(
-        const Duration(seconds: AppConstants.statusMessageDuration),
-        () {
-          if (!isClosed) emit(state.copyWith(statusMessage: ''));
-        },
-      );
-    }
-  }
-
-  // Export face tracking data to a user-selected location
-  Future<void> exportFaceData() async {
-    try {
-      emit(state.copyWith(statusMessage: 'Selecting export location...'));
-
-      final fileToExport = await _localDataFile;
-      if (!await fileToExport.exists()) {
-        emit(state.copyWith(statusMessage: 'No data available to export.'));
-        Future.delayed(
-          const Duration(seconds: AppConstants.statusMessageDuration),
-          () {
-            if (!isClosed) emit(state.copyWith(statusMessage: ''));
-          },
-        );
-        return;
-      }
-
-      final bytes = await fileToExport.readAsBytes();
-      final Uri? outputFile = await FilePicker.saveFile(
-        dialogTitle: 'Export Face Tracking Data',
-        fileName: AppConstants.faceDataFilename,
-        allowedExtensions: ['json'],
-        bytes: bytes,
-      );
-
-      if (outputFile == null) {
-        emit(state.copyWith(statusMessage: 'Export canceled.'));
-      } else {
-        emit(state.copyWith(statusMessage: 'Data exported successfully!'));
-      }
-
-      Future.delayed(
-        const Duration(seconds: AppConstants.statusMessageDuration),
-        () {
-          if (!isClosed) emit(state.copyWith(statusMessage: ''));
-        },
-      );
-    } catch (e) {
-      emit(
-        state.copyWith(
-          error: e.toString(),
-          statusMessage: 'Error exporting data',
-        ),
-      );
-      print('Error exporting face data: $e');
-
-      Future.delayed(
-        const Duration(seconds: AppConstants.statusMessageDuration),
-        () {
-          if (!isClosed) emit(state.copyWith(statusMessage: ''));
-        },
-      );
     }
   }
 
@@ -818,7 +497,6 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
       stopPeriodicPredictions();
       stopPeriodicFFT();
       stopCameraImageStream();
-      stopRecording();
     } catch (e) {
       emit(state.copyWith(error: e.toString()));
     }
@@ -851,9 +529,7 @@ class FaceDetectionCubit extends Cubit<FaceDetectionState> {
     stopPeriodicFFT();
     stopCameraImageStream();
     disposeStatefulIsolate();
-    _modelService.dispose();
     _fftService.dispose();
     _prototypeMatcher.dispose();
-    stopRecording();
   }
 }

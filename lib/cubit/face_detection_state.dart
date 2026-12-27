@@ -8,30 +8,27 @@ class FaceDetectionState extends Equatable {
   final CircularBuffer<List<double>> queue;
   final String error;
   final String statusMessage;
-  // Model-related fields
-  final bool modelAvailable;
-  final bool modelLoaded;
+
+  // Activity prediction fields
   final String currentActivity;
   final double confidenceScore;
+
   // Outlier detection fields
   final List<List<double>> originalCoordinates;
   final List<List<double>> filteredCoordinates;
   final List<bool> adjustedPoints;
-  // Outlier statistics
-  final int totalPoints; // Total points processed
-  final int totalOutliersDetected; // Total outliers detected
-  final int currentOutliers; // Outliers in current frame
-  final double outlierPercentage; // Overall percentage of outliers
+  final int totalPoints;
+  final int totalOutliersDetected;
+  final int currentOutliers;
+  final double outlierPercentage;
   final bool showOutlierVisualization;
+
   // FFT-related fields
   final double dominantFrequency;
   final double maxAmplitude;
   final List<double> frequencies;
   final List<double> amplitudes;
   final bool showFrequencyChart;
-  // Data recording-related fields
-  final bool isRecording;
-  final String recordingActivity;
 
   // Few-shot calibration & trajectory visualization fields
   final bool isCalibrating;
@@ -45,6 +42,8 @@ class FaceDetectionState extends Equatable {
   final double matchRawScore;
   final double matchThreshold;
 
+  bool get hasPrototypes => savedPrototypes.isNotEmpty;
+
   const FaceDetectionState({
     this.cameraController,
     required this.isSmiling,
@@ -53,8 +52,6 @@ class FaceDetectionState extends Equatable {
     required this.queue,
     required this.error,
     required this.statusMessage,
-    required this.modelAvailable,
-    required this.modelLoaded,
     required this.currentActivity,
     required this.confidenceScore,
     required this.originalCoordinates,
@@ -70,8 +67,6 @@ class FaceDetectionState extends Equatable {
     required this.frequencies,
     required this.amplitudes,
     required this.showFrequencyChart,
-    required this.isRecording,
-    required this.recordingActivity,
     required this.isCalibrating,
     required this.calibrationSecondsLeft,
     required this.calibratingMachineName,
@@ -91,11 +86,9 @@ class FaceDetectionState extends Equatable {
       centerX: -9999,
       centerY: -9999,
       queue: CircularBuffer<List<double>>(AppConstants.sequenceLength),
-      error: "",
-      statusMessage: "",
-      modelAvailable: false,
-      modelLoaded: false,
-      currentActivity: "Unknown",
+      error: '',
+      statusMessage: '',
+      currentActivity: 'Unknown',
       confidenceScore: 0.0,
       originalCoordinates: const [],
       filteredCoordinates: const [],
@@ -110,16 +103,14 @@ class FaceDetectionState extends Equatable {
       frequencies: const [],
       amplitudes: const [],
       showFrequencyChart: false,
-      isRecording: false,
-      recordingActivity: "",
       isCalibrating: false,
       calibrationSecondsLeft: 0,
-      calibratingMachineName: "",
+      calibratingMachineName: '',
       savedPrototypes: const [],
       showTrajectoryOverlay: false,
       liveTrajectory: const [],
       calibratedGrid: const [],
-      matchedPrototypeName: "",
+      matchedPrototypeName: '',
       matchRawScore: 0.0,
       matchThreshold: 0.0,
     );
@@ -134,8 +125,6 @@ class FaceDetectionState extends Equatable {
     queue,
     error,
     statusMessage,
-    modelAvailable,
-    modelLoaded,
     currentActivity,
     confidenceScore,
     originalCoordinates,
@@ -151,8 +140,6 @@ class FaceDetectionState extends Equatable {
     frequencies,
     amplitudes,
     showFrequencyChart,
-    isRecording,
-    recordingActivity,
     isCalibrating,
     calibrationSecondsLeft,
     calibratingMachineName,
@@ -176,8 +163,6 @@ class FaceDetectionState extends Equatable {
     CircularBuffer<List<double>>? queue,
     String? error,
     String? statusMessage,
-    bool? modelAvailable,
-    bool? modelLoaded,
     String? currentActivity,
     double? confidenceScore,
     List<List<double>>? originalCoordinates,
@@ -193,8 +178,6 @@ class FaceDetectionState extends Equatable {
     List<double>? frequencies,
     List<double>? amplitudes,
     bool? showFrequencyChart,
-    bool? isRecording,
-    String? recordingActivity,
     bool? isCalibrating,
     int? calibrationSecondsLeft,
     String? calibratingMachineName,
@@ -214,8 +197,6 @@ class FaceDetectionState extends Equatable {
       queue: queue ?? this.queue,
       error: error ?? this.error,
       statusMessage: statusMessage ?? this.statusMessage,
-      modelAvailable: modelAvailable ?? this.modelAvailable,
-      modelLoaded: modelLoaded ?? this.modelLoaded,
       currentActivity: currentActivity ?? this.currentActivity,
       confidenceScore: confidenceScore ?? this.confidenceScore,
       originalCoordinates: originalCoordinates ?? this.originalCoordinates,
@@ -233,8 +214,6 @@ class FaceDetectionState extends Equatable {
       frequencies: frequencies ?? this.frequencies,
       amplitudes: amplitudes ?? this.amplitudes,
       showFrequencyChart: showFrequencyChart ?? this.showFrequencyChart,
-      isRecording: isRecording ?? this.isRecording,
-      recordingActivity: recordingActivity ?? this.recordingActivity,
       isCalibrating: isCalibrating ?? this.isCalibrating,
       calibrationSecondsLeft:
           calibrationSecondsLeft ?? this.calibrationSecondsLeft,
