@@ -15,7 +15,6 @@ This app uses the device's front camera and Google's ML Kit to track facial move
 - **Hysteresis State Smoothing:** Prevents flickering during brief pauses or start/stop transitions and gates step counting so idle movement is ignored
 - **Persistent Machine Profiles:** Save, manage, and delete multiple calibrated machine prototypes locally (`exercise_prototypes.json`)
 - **Real-time Face Detection & Tracking:** ML Kit front-camera tracking with automatic face-loss (`-9999`) guard so momentary tracking dropouts do not corrupt the coordinate buffer or trigger false steps
-- **Outlier Detection & Frequency Analysis:** Median Absolute Deviation (MAD) outlier filtering with interactive visualization and FFT cadence analysis (Hz and steps/min)
 
 ## Requirements
 
@@ -30,9 +29,8 @@ This app uses the device's front camera and Google's ML Kit to track facial move
 - `equatable`: For value equality
 - `path_provider`: For local storage of calibrated prototypes
 - `circular_buffer`: For storing rolling sequences of coordinates
-- `integral_isolates`: For off-main-thread face detection, FFT, and prototype matching
+- `integral_isolates`: For off-main-thread face detection and prototype matching
 - `wakelock_plus`: To keep screen on during tracking
-- `fftea`: For frequency analysis of face movements
 
 ## Installation
 
@@ -61,7 +59,7 @@ flutter run
 3. Tap **Calibrate Machine (10s)**, pick a preset (`Elliptical`, `Treadmill`, `Rower`, `Stair Climber`) or enter a custom name, and tap **Start 10s Capture**.
 4. Begin exercising immediately for 10 seconds. The **Trajectory** overlay opens automatically so you can watch your live head-motion trace form during the countdown (the first ~1.5 seconds are discarded automatically as warm-up).
 5. When the countdown finishes, the calibrated cyan 16×16 heatmap locks in behind your live trajectory, a machine chip appears above the bottom panel, and live predictions and gated step counting begin immediately.
-6. Use the top-right toggles to show or hide **Trajectory**, **Frequency Analysis**, **Outlier Viz**, or **Steps**. Tap the refresh icon on the top-left STEPS HUD to reset the current count, or tap the `×` on a machine chip to delete its saved prototype.
+6. Use the top-right toggles to show or hide **Trajectory** or **Steps**. Tap the refresh icon on the top-left **STEPS** HUD to reset the current count, or tap the `×` on a machine chip to delete its saved prototype.
 
 ## Data Processing
 
@@ -81,11 +79,6 @@ flutter run
 * **Activity & Dropout Gating:** Only increments steps when `ActivityHysteresis` confirms active exercise (when prototypes exist) and resets filter state on ML Kit face-loss (`-9999`) or frame gaps without losing the accumulated count.
 * **Cadence Estimation:** Computes real-time steps per minute (spm) from the median inter-step interval across recent steps and resets to 0 after 2.5 seconds of inactivity.
 
-
-### Outlier Detection & Frequency Analysis
-
-* **Outlier Filtering (MAD):** Detects and linearly interpolates coordinate spikes for JSON export, FFT, and the optional Outlier Visualization overlay.
-* **Frequency Analysis (FFT):** Computes dominant horizontal cadence in Hz and steps/min in a background isolate via `fftea`.
 
 ## Storage
 
@@ -107,18 +100,13 @@ lib/
 │   └── face_tracking_screen.dart         # Main camera UI, calibration dialog & HUD overlays
 ├── services/
 │   ├── prototype_matcher_service.dart    # 10s calibration, Butterworth DSP & 2D butterfly matcher
-│   ├── step_counter_service.dart         # Per-frame vertical head-bob step & cadence counter
-│   └── fft_service.dart                  # Fast Fourier Transform service
-├── utils/
-│   └── outlier_detection_utils.dart      # MAD outlier detection algorithm
+│   └── step_counter_service.dart         # Per-frame vertical head-bob step & cadence counter
 ├── widgets/
 │   ├── dot_painter.dart                  # Face tracking dot overlay
 │   ├── step_counter_widget.dart          # Real-time step count & spm HUD overlay
 │   ├── trajectory_comparison_widget.dart # Live vs. calibrated 16x16 butterfly trajectory overlay
-│   ├── frequency_bar_chart_widget.dart   # Frequency spectrum & cadence display
 │   ├── metadata_indicator_widget.dart    # FPS, buffer & prototype count HUD
 │   ├── model_results_widget.dart         # Activity prediction & confidence bar
-│   ├── outlier_visualization_widget.dart # MAD outlier visualization
 │   └── status_message_widget.dart        # Toast/status banner
 └── main.dart                             # Application entry point
 ```
@@ -138,4 +126,3 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 - Google ML Kit for face detection capabilities
 - Flutter team for the excellent framework
-- fftea package for Fast Fourier Transform calculations

@@ -6,10 +6,8 @@ import '../constants/constants.dart';
 import '../cubit/face_detection_cubit.dart';
 import '../device/mlkit_face_camera_repository.dart';
 import '../widgets/dot_painter.dart';
-import '../widgets/frequency_bar_chart_widget.dart';
 import '../widgets/metadata_indicator_widget.dart';
 import '../widgets/model_results_widget.dart';
-import '../widgets/outlier_visualization_widget.dart';
 import '../widgets/status_message_widget.dart';
 import '../widgets/step_counter_widget.dart';
 import '../widgets/trajectory_comparison_widget.dart';
@@ -123,6 +121,9 @@ class _HomePageState extends State<HomePage> {
       body: BlocBuilder<FaceDetectionCubit, FaceDetectionState>(
         builder: (context, state) {
           final double overlaysBottomOffset = state.hasPrototypes ? 190 : 150;
+          final bool isExercising =
+              state.currentActivity != AppConstants.activityStanding &&
+              state.currentActivity != 'Unknown';
 
           return Stack(
             fit: StackFit.expand,
@@ -146,38 +147,36 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
 
-              // Live vs. Calibrated Trajectory & Frequency Bar Chart
+              // Step counter HUD - top-left
+              Positioned(
+                top: 10,
+                left: 10,
+                child: StepCounterWidget(
+                  stepCount: state.stepCount,
+                  stepsPerMinute: state.stepsPerMinute,
+                  isExercising: isExercising,
+                  isVisible: state.showStepCounter,
+                  onReset: () => faceDetectionCubit.resetStepCount(),
+                ),
+              ),
+
+              // Live vs. Calibrated Trajectory Overlay
               Positioned(
                 bottom: overlaysBottomOffset,
                 left: 0,
                 right: 0,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TrajectoryComparisonWidget(
-                      liveTrajectory: state.liveTrajectory,
-                      calibratedGrid: state.calibratedGrid,
-                      machineLabel: state.isCalibrating
-                          ? state.calibratingMachineName
-                          : state.matchedPrototypeName,
-                      isExercising:
-                          state.currentActivity !=
-                              AppConstants.activityStanding &&
-                          state.currentActivity != 'Unknown',
-                      isCalibrating: state.isCalibrating,
-                      calibrationSecondsLeft: state.calibrationSecondsLeft,
-                      rawScore: state.matchRawScore,
-                      threshold: state.matchThreshold,
-                      isVisible: state.showTrajectoryOverlay,
-                    ),
-                    FrequencyBarChartWidget(
-                      dominantFrequency: state.dominantFrequency,
-                      maxAmplitude: state.maxAmplitude,
-                      frequencies: state.frequencies,
-                      amplitudes: state.amplitudes,
-                      isVisible: state.showFrequencyChart,
-                    ),
-                  ],
+                child: TrajectoryComparisonWidget(
+                  liveTrajectory: state.liveTrajectory,
+                  calibratedGrid: state.calibratedGrid,
+                  machineLabel: state.isCalibrating
+                      ? state.calibratingMachineName
+                      : state.matchedPrototypeName,
+                  isExercising: isExercising,
+                  isCalibrating: state.isCalibrating,
+                  calibrationSecondsLeft: state.calibrationSecondsLeft,
+                  rawScore: state.matchRawScore,
+                  threshold: state.matchThreshold,
+                  isVisible: state.showTrajectoryOverlay,
                 ),
               ),
 
@@ -197,35 +196,15 @@ class _HomePageState extends State<HomePage> {
                   left: 0,
                   right: 0,
                   child: Center(
-                    child: Column(
-                      children: [
-                        ModelResultsWidget(
-                          isVisible: state.hasPrototypes,
-                          currentActivity: state.currentActivity,
-                          confidenceScore: state.confidenceScore,
-                        ),
-                        if (state.showOutlierVisualization &&
-                            state.filteredCoordinates.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8.0),
-                            child: OutlierVisualizationWidget(
-                              originalCoordinates: state.originalCoordinates,
-                              filteredCoordinates: state.filteredCoordinates,
-                              adjustedPoints: state.adjustedPoints,
-                              totalPoints: state.totalPoints,
-                              totalOutliersDetected:
-                                  state.totalOutliersDetected,
-                              currentOutliers: state.currentOutliers,
-                              outlierPercentage: state.outlierPercentage,
-                              showVisualization: state.showOutlierVisualization,
-                            ),
-                          ),
-                      ],
+                    child: ModelResultsWidget(
+                      isVisible: state.hasPrototypes,
+                      currentActivity: state.currentActivity,
+                      confidenceScore: state.confidenceScore,
                     ),
                   ),
                 ),
 
-              // Metadata indicator with outlier, frequency, and trajectory toggles
+              // Metadata indicator with trajectory & step counter toggles
               Positioned(
                 top: 10,
                 right: 10,
@@ -237,89 +216,6 @@ class _HomePageState extends State<HomePage> {
                       queueLength: state.queue.length,
                       maxQueueLength: AppConstants.sequenceLength,
                       prototypeCount: state.savedPrototypes.length,
-                    ),
-                    if (state.hasPrototypes)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8.0),
-                        child: GestureDetector(
-                          onTap: () {
-                            faceDetectionCubit.toggleOutlierVisualization();
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 5,
-                              horizontal: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: state.showOutlierVisualization
-                                  ? Colors.green.withOpacity(0.7)
-                                  : Colors.black.withOpacity(0.7),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  state.showOutlierVisualization
-                                      ? Icons.visibility
-                                      : Icons.visibility_off,
-                                  color: Colors.white,
-                                  size: 16,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Outlier Viz (${state.outlierPercentage.toStringAsFixed(1)}%)',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    decoration: TextDecoration.none,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8.0),
-                      child: GestureDetector(
-                        onTap: () {
-                          faceDetectionCubit.toggleFrequencyChart();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 5,
-                            horizontal: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: state.showFrequencyChart
-                                ? Colors.blue.withOpacity(0.7)
-                                : Colors.black.withOpacity(0.7),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                state.showFrequencyChart
-                                    ? Icons.analytics
-                                    : Icons.analytics_outlined,
-                                color: Colors.white,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 4),
-                              const Text(
-                                'Frequency Analysis',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  decoration: TextDecoration.none,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
                     ),
                     Padding(
                       padding: const EdgeInsets.only(top: 8.0),
@@ -404,21 +300,6 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                   ],
-                ),
-              ),
-
-              // Step counter HUD - top-left
-              Positioned(
-                top: 10,
-                left: 10,
-                child: StepCounterWidget(
-                  stepCount: state.stepCount,
-                  stepsPerMinute: state.stepsPerMinute,
-                  isExercising:
-                      state.currentActivity != AppConstants.activityStanding &&
-                      state.currentActivity != 'Unknown',
-                  isVisible: state.showStepCounter,
-                  onReset: () => faceDetectionCubit.resetStepCount(),
                 ),
               ),
 

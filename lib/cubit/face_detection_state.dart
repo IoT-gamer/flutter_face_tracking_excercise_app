@@ -13,23 +13,6 @@ class FaceDetectionState extends Equatable {
   final String currentActivity;
   final double confidenceScore;
 
-  // Outlier detection fields
-  final List<List<double>> originalCoordinates;
-  final List<List<double>> filteredCoordinates;
-  final List<bool> adjustedPoints;
-  final int totalPoints;
-  final int totalOutliersDetected;
-  final int currentOutliers;
-  final double outlierPercentage;
-  final bool showOutlierVisualization;
-
-  // FFT-related fields
-  final double dominantFrequency;
-  final double maxAmplitude;
-  final List<double> frequencies;
-  final List<double> amplitudes;
-  final bool showFrequencyChart;
-
   // Few-shot calibration & trajectory visualization fields
   final bool isCalibrating;
   final int calibrationSecondsLeft;
@@ -59,19 +42,6 @@ class FaceDetectionState extends Equatable {
     required this.statusMessage,
     required this.currentActivity,
     required this.confidenceScore,
-    required this.originalCoordinates,
-    required this.filteredCoordinates,
-    required this.adjustedPoints,
-    required this.totalPoints,
-    required this.totalOutliersDetected,
-    required this.currentOutliers,
-    required this.outlierPercentage,
-    required this.showOutlierVisualization,
-    required this.dominantFrequency,
-    required this.maxAmplitude,
-    required this.frequencies,
-    required this.amplitudes,
-    required this.showFrequencyChart,
     required this.isCalibrating,
     required this.calibrationSecondsLeft,
     required this.calibratingMachineName,
@@ -98,19 +68,6 @@ class FaceDetectionState extends Equatable {
       statusMessage: '',
       currentActivity: 'Unknown',
       confidenceScore: 0.0,
-      originalCoordinates: const [],
-      filteredCoordinates: const [],
-      adjustedPoints: const [],
-      totalPoints: 0,
-      totalOutliersDetected: 0,
-      currentOutliers: 0,
-      outlierPercentage: 0.0,
-      showOutlierVisualization: false,
-      dominantFrequency: 0.0,
-      maxAmplitude: 0.0,
-      frequencies: const [],
-      amplitudes: const [],
-      showFrequencyChart: false,
       isCalibrating: false,
       calibrationSecondsLeft: 0,
       calibratingMachineName: '',
@@ -138,19 +95,6 @@ class FaceDetectionState extends Equatable {
     statusMessage,
     currentActivity,
     confidenceScore,
-    originalCoordinates,
-    filteredCoordinates,
-    adjustedPoints,
-    totalPoints,
-    totalOutliersDetected,
-    currentOutliers,
-    outlierPercentage,
-    showOutlierVisualization,
-    dominantFrequency,
-    maxAmplitude,
-    frequencies,
-    amplitudes,
-    showFrequencyChart,
     isCalibrating,
     calibrationSecondsLeft,
     calibratingMachineName,
@@ -179,19 +123,6 @@ class FaceDetectionState extends Equatable {
     String? statusMessage,
     String? currentActivity,
     double? confidenceScore,
-    List<List<double>>? originalCoordinates,
-    List<List<double>>? filteredCoordinates,
-    List<bool>? adjustedPoints,
-    int? totalPoints,
-    int? totalOutliersDetected,
-    int? currentOutliers,
-    double? outlierPercentage,
-    bool? showOutlierVisualization,
-    double? dominantFrequency,
-    double? maxAmplitude,
-    List<double>? frequencies,
-    List<double>? amplitudes,
-    bool? showFrequencyChart,
     bool? isCalibrating,
     int? calibrationSecondsLeft,
     String? calibratingMachineName,
@@ -216,21 +147,6 @@ class FaceDetectionState extends Equatable {
       statusMessage: statusMessage ?? this.statusMessage,
       currentActivity: currentActivity ?? this.currentActivity,
       confidenceScore: confidenceScore ?? this.confidenceScore,
-      originalCoordinates: originalCoordinates ?? this.originalCoordinates,
-      filteredCoordinates: filteredCoordinates ?? this.filteredCoordinates,
-      adjustedPoints: adjustedPoints ?? this.adjustedPoints,
-      totalPoints: totalPoints ?? this.totalPoints,
-      totalOutliersDetected:
-          totalOutliersDetected ?? this.totalOutliersDetected,
-      currentOutliers: currentOutliers ?? this.currentOutliers,
-      outlierPercentage: outlierPercentage ?? this.outlierPercentage,
-      showOutlierVisualization:
-          showOutlierVisualization ?? this.showOutlierVisualization,
-      dominantFrequency: dominantFrequency ?? this.dominantFrequency,
-      maxAmplitude: maxAmplitude ?? this.maxAmplitude,
-      frequencies: frequencies ?? this.frequencies,
-      amplitudes: amplitudes ?? this.amplitudes,
-      showFrequencyChart: showFrequencyChart ?? this.showFrequencyChart,
       isCalibrating: isCalibrating ?? this.isCalibrating,
       calibrationSecondsLeft:
           calibrationSecondsLeft ?? this.calibrationSecondsLeft,
